@@ -85,7 +85,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  */
 @Component
 @JaxrsResource
-@JaxrsName(ThingHealthResource.JAX_RS_NAME)
+@JaxrsName(ThingHealthResource.PATH_HEALTH)
 @JaxrsApplicationSelect("(" + JaxrsWhiteboardConstants.JAX_RS_NAME + "=" + RESTConstants.JAX_RS_NAME + ")")
 @JSONRequired
 @Path(ThingHealthResource.PATH_HEALTH)
@@ -96,11 +96,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class ThingHealthResource implements RESTResource {
 
     /**
-     * The URI path to this resource. It is nested in the things resource like the other health resources, and does not
-     * clash with a thing, as thing UIDs always contain a colon.
+     * The URI path to this resource, also used as its name, as the REST root derives the link to a resource from its
+     * name. It is nested in the things resource like the other health resources, and does not clash with a thing, as
+     * thing UIDs always contain a colon.
      */
     public static final String PATH_HEALTH = ThingResource.PATH_THINGS + "/health";
-    static final String JAX_RS_NAME = "thingHealth";
 
     private final ThingStatusHistoryService historyService;
     private final ThingRegistry thingRegistry;
