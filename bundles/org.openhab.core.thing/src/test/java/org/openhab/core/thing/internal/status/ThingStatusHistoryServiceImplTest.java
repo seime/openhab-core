@@ -839,6 +839,7 @@ public class ThingStatusHistoryServiceImplTest {
         long start = clock.millis();
         ThingHistoryEntity stored = new ThingHistoryEntity();
         stored.transitions.add(transition(start, ONLINE, ONLINE));
+        stored.transitions.getFirst().descriptionChanges = 0;
         stored.transitions.add(transition(start + 60_000, ONLINE, offline("Connect Timeout")));
         stored.transitions.add(transition(start + 120_000, offline("Connect Timeout"), offline("Connection refused")));
         stored.transitions.add(transition(start + 180_000, offline("Connection refused"), offline("No route to host")));
@@ -855,6 +856,10 @@ public class ThingStatusHistoryServiceImplTest {
         assertThat(transition.descriptionChanges(), is(2));
         assertThat(transition.latestDescription(), is("No route to host"));
         assertThat(transition.latestDescriptionAt(), is(Instant.ofEpochMilli(start + 180_000)));
+        ThingHistoryEntity merged = Objects.requireNonNull(
+                storageService.<ThingHistoryEntity> getStorage(ThingStatusHistoryServiceImpl.STORAGE_NAME)
+                        .get(thing.getUID().getAsString()));
+        assertThat(merged.transitions.getFirst().descriptionChanges, is(nullValue()));
     }
 
     private static ThingHistoryEntity.TransitionEntity transition(long timestamp, ThingStatusInfo from,

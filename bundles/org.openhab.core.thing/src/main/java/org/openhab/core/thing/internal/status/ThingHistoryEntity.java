@@ -46,7 +46,8 @@ public class ThingHistoryEntity {
         public @Nullable String toStatus;
         public @Nullable String toDetail;
         public @Nullable String toDescription;
-        public int descriptionChanges;
+        // null rather than 0, so that it is not stored with every transition
+        public @Nullable Integer descriptionChanges;
         public @Nullable String latestDescription;
         public @Nullable Long latestDescriptionAt;
     }

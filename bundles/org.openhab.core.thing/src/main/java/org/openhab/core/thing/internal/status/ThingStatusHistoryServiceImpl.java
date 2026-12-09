@@ -355,7 +355,7 @@ public class ThingStatusHistoryServiceImpl extends AbstractTypedEventSubscriber<
             } else if (!Objects.equals(last.getDescription(), to.getDescription())) {
                 // keep the description the status started with, which usually tells the cause, and the latest one
                 TransitionEntity transition = entity.transitions.getLast();
-                transition.descriptionChanges++;
+                transition.descriptionChanges = descriptionChanges(transition) + 1;
                 transition.latestDescription = to.getDescription();
                 transition.latestDescriptionAt = now.toEpochMilli();
                 if (!changed) {
@@ -433,29 +433,41 @@ public class ThingStatusHistoryServiceImpl extends AbstractTypedEventSubscriber<
 
     /**
      * Merges transitions that only changed the description, as recorded by earlier versions, into the transition
-     * before them.
+     * before them, and drops change counts of 0 that an earlier version stored.
      *
-     * @return whether transitions were merged
+     * @return whether the transitions were changed
      */
     private static boolean mergeDescriptionChanges(ThingHistoryEntity entity) {
         List<TransitionEntity> transitions = entity.transitions;
         boolean merged = false;
+        for (TransitionEntity transition : transitions) {
+            Integer changes = transition.descriptionChanges;
+            if (changes != null && changes == 0) {
+                transition.descriptionChanges = null;
+                merged = true;
+            }
+        }
         // from the newest on, merging the transitions merged so far into the one before them
         for (int i = transitions.size() - 1; i > 0; i--) {
             TransitionEntity transition = transitions.get(i);
             TransitionEntity previous = transitions.get(i - 1);
             if (Objects.equals(transition.toStatus, previous.toStatus)
                     && Objects.equals(transition.toDetail, previous.toDetail)) {
-                boolean changedLater = transition.descriptionChanges > 0;
+                boolean changedLater = descriptionChanges(transition) > 0;
                 previous.latestDescription = changedLater ? transition.latestDescription : transition.toDescription;
                 previous.latestDescriptionAt = changedLater ? transition.latestDescriptionAt
                         : Long.valueOf(transition.timestamp);
-                previous.descriptionChanges += 1 + transition.descriptionChanges;
+                previous.descriptionChanges = descriptionChanges(previous) + 1 + descriptionChanges(transition);
                 transitions.remove(i);
                 merged = true;
             }
         }
         return merged;
+    }
+
+    private static int descriptionChanges(TransitionEntity transition) {
+        Integer changes = transition.descriptionChanges;
+        return changes != null ? changes : 0;
     }
 
     private static boolean sameStatus(ThingStatusInfo a, ThingStatusInfo b) {
@@ -796,7 +808,7 @@ public class ThingStatusHistoryServiceImpl extends AbstractTypedEventSubscriber<
         // only the last transition can be updated with a later description
         TransitionEntity transition = entity.transitions.getLast();
         return toInfo(transition.toStatus, transition.toDetail,
-                transition.descriptionChanges > 0 ? transition.latestDescription : transition.toDescription);
+                descriptionChanges(transition) > 0 ? transition.latestDescription : transition.toDescription);
     }
 
     private static List<ThingStatusTransition> toTransitions(ThingHistoryEntity entity) {
@@ -807,7 +819,7 @@ public class ThingStatusHistoryServiceImpl extends AbstractTypedEventSubscriber<
             if (from != null && to != null) {
                 Long latestDescriptionAt = transition.latestDescriptionAt;
                 result.add(new ThingStatusTransition(Instant.ofEpochMilli(transition.timestamp), from, to,
-                        transition.descriptionChanges, transition.latestDescription,
+                        descriptionChanges(transition), transition.latestDescription,
                         latestDescriptionAt != null ? Instant.ofEpochMilli(latestDescriptionAt) : null));
             }
         }
