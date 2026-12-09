@@ -172,6 +172,9 @@ public class ThingStatusHistoryServiceImpl extends AbstractTypedEventSubscriber<
                 ThingHistoryEntity entity = storage.get(key);
                 if (entity != null) {
                     entities.put(key, entity);
+                    if (mergeDescriptionChanges(entity)) {
+                        storage.put(key, entity);
+                    }
                 }
             }
 
@@ -426,6 +429,33 @@ public class ThingStatusHistoryServiceImpl extends AbstractTypedEventSubscriber<
             start--;
         }
         return start;
+    }
+
+    /**
+     * Merges transitions that only changed the description, as recorded by earlier versions, into the transition
+     * before them.
+     *
+     * @return whether transitions were merged
+     */
+    private static boolean mergeDescriptionChanges(ThingHistoryEntity entity) {
+        List<TransitionEntity> transitions = entity.transitions;
+        boolean merged = false;
+        // from the newest on, merging the transitions merged so far into the one before them
+        for (int i = transitions.size() - 1; i > 0; i--) {
+            TransitionEntity transition = transitions.get(i);
+            TransitionEntity previous = transitions.get(i - 1);
+            if (Objects.equals(transition.toStatus, previous.toStatus)
+                    && Objects.equals(transition.toDetail, previous.toDetail)) {
+                boolean changedLater = transition.descriptionChanges > 0;
+                previous.latestDescription = changedLater ? transition.latestDescription : transition.toDescription;
+                previous.latestDescriptionAt = changedLater ? transition.latestDescriptionAt
+                        : Long.valueOf(transition.timestamp);
+                previous.descriptionChanges += 1 + transition.descriptionChanges;
+                transitions.remove(i);
+                merged = true;
+            }
+        }
+        return merged;
     }
 
     private static boolean sameStatus(ThingStatusInfo a, ThingStatusInfo b) {

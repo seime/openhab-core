@@ -833,6 +833,43 @@ public class ThingStatusHistoryServiceImplTest {
         assertThat(service.getStatistics().stream().filter(ThingStatusStatistics::needsAttention).count(), is(2L));
     }
 
+    @Test
+    public void storedChangesOfOnlyTheDescriptionAreMergedOnActivation() {
+        service.deactivate();
+        long start = clock.millis();
+        ThingHistoryEntity stored = new ThingHistoryEntity();
+        stored.transitions.add(transition(start, ONLINE, ONLINE));
+        stored.transitions.add(transition(start + 60_000, ONLINE, offline("Connect Timeout")));
+        stored.transitions.add(transition(start + 120_000, offline("Connect Timeout"), offline("Connection refused")));
+        stored.transitions.add(transition(start + 180_000, offline("Connection refused"), offline("No route to host")));
+        storageService.getStorage(ThingStatusHistoryServiceImpl.STORAGE_NAME).put(thing.getUID().getAsString(), stored);
+        clock.advance(Duration.ofMinutes(5));
+        thing.setStatusInfo(offline("No route to host"));
+
+        service = startService(Map.of());
+
+        List<ThingStatusTransition> transitions = service.getTransitions(thing.getUID());
+        assertThat(transitions, hasSize(2));
+        ThingStatusTransition transition = transitions.getLast();
+        assertThat(transition.to().getDescription(), is("Connect Timeout"));
+        assertThat(transition.descriptionChanges(), is(2));
+        assertThat(transition.latestDescription(), is("No route to host"));
+        assertThat(transition.latestDescriptionAt(), is(Instant.ofEpochMilli(start + 180_000)));
+    }
+
+    private static ThingHistoryEntity.TransitionEntity transition(long timestamp, ThingStatusInfo from,
+            ThingStatusInfo to) {
+        ThingHistoryEntity.TransitionEntity transition = new ThingHistoryEntity.TransitionEntity();
+        transition.timestamp = timestamp;
+        transition.fromStatus = from.getStatus().name();
+        transition.fromDetail = from.getStatusDetail().name();
+        transition.fromDescription = from.getDescription();
+        transition.toStatus = to.getStatus().name();
+        transition.toDetail = to.getStatusDetail().name();
+        transition.toDescription = to.getDescription();
+        return transition;
+    }
+
     private static ThingStatusInfo offline(String description) {
         return new ThingStatusInfo(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, description);
     }
