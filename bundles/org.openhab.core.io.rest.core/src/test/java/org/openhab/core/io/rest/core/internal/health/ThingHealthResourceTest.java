@@ -30,6 +30,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.ws.rs.core.Response;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,8 +58,6 @@ import org.openhab.core.thing.status.ThingStatusOutage;
 import org.openhab.core.thing.status.ThingStatusOutage.Cause;
 import org.openhab.core.thing.status.ThingStatusStatistics;
 import org.openhab.core.thing.status.ThingStatusTransition;
-
-import jakarta.ws.rs.core.Response;
 
 /**
  * Tests for {@link ThingHealthResource}.
